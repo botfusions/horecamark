@@ -175,59 +175,46 @@ class CafeMarktScraper(BaseScraper):
         """
         try:
             # Extract product name
-            name_el = await element.query_selector(self.config.selectors["name"])
-            if not name_el:
-                name_el = await element.query_selector("h3, h4, .product-title a")
-
-            if name_el:
-                name = (await name_el.text_content() or "").strip()
-            else:
-                # Try getting from title attribute or link text
-                link_el = await element.query_selector("a[href]")
-                if link_el:
-                    name = (await link_el.get_attribute("title") or "").strip()
-                    if not name:
-                        name = (await link_el.text_content() or "").strip()
-                else:
-                    self.logger.debug("Could not find product name")
-                    return None
+            name = await self._extract_text(element, self.config.selectors["name"])
+            if not name:
+                name = await self._extract_text(element, "h3, h4, .product-title a")
 
             if not name:
+                # Try getting from title attribute
+                name = await self._extract_attribute(element, "a[href]", "title")
+                if not name:
+                    # Try link text as last resort
+                    name = await self._extract_text(element, "a[href]")
+
+            if not name:
+                self.logger.debug("Could not find product name")
                 return None
 
             # Extract price
             price = Decimal("0")
-            price_el = await element.query_selector(self.config.selectors["price"])
-            if price_el:
-                price_text = await price_el.text_content()
-                if price_text:
-                    price_float = clean_price(price_text)
-                    if price_float:
-                        price = Decimal(str(price_float))
+            price_text = await self._extract_text(element, self.config.selectors["price"])
+            if price_text:
+                price_float = clean_price(price_text)
+                if price_float:
+                    price = Decimal(str(price_float))
 
             # Extract URL
-            url = None
-            link_el = await element.query_selector(self.config.selectors["url"])
-            if link_el:
-                href = await link_el.get_attribute("href")
-                if href:
-                    url = self._build_url(href) if href.startswith("/") else href
+            url = await self._extract_attribute(element, self.config.selectors["url"], "href")
+            if url and url.startswith("/"):
+                url = self._build_url(url)
 
             # Extract stock status
-            stock_el = await element.query_selector(self.config.selectors["stock"])
-            stock_status = "unknown"
-            if stock_el:
-                stock_text = await stock_el.text_content()
-                stock_status = normalize_stock_status(stock_text or "")
+            stock_text = await self._extract_text(element, self.config.selectors["stock"])
+            if stock_text:
+                stock_status = normalize_stock_status(stock_text)
             else:
                 # Assume in stock if no status shown
                 stock_status = "in_stock"
 
             # Extract category
-            category_el = await element.query_selector(self.config.selectors["category"])
-            category = None
-            if category_el:
-                category = (await category_el.text_content() or "").strip() or None
+            category = await self._extract_text(element, self.config.selectors["category"])
+            if not category:
+                category = None
 
             # Extract brand from name
             brand = extract_brand(name)

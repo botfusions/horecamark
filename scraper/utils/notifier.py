@@ -357,14 +357,9 @@ def send_report_email(
         return False
 
     # Generate report if not provided
-    if report_path is None:
-        reporter = ExcelReporter()
-        session = reporter._generate_summary.__code__.co_consts[1]  # Get session reference
-
-    reporter = ExcelReporter()
     from scraper.database import get_session
-
     session = get_session()
+    reporter = ExcelReporter()
     try:
         summary = reporter._generate_summary(session, report_date or date.today())
 

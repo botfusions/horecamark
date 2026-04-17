@@ -288,10 +288,14 @@ class BaseScraper(ABC):
             Extracted text or default
         """
         try:
-            el = await element.query_selector(selector)
-            if el:
-                text = await el.text_content()
-                return (text or "").strip()
+            # Handle multiple selectors separated by comma
+            selectors = [s.strip() for s in selector.split(",")]
+            for s in selectors:
+                el = await element.query_selector(s)
+                if el:
+                    text = await el.text_content()
+                    if text and text.strip():
+                        return text.strip()
         except Exception as e:
             self.logger.debug(f"Failed to extract text for {selector}: {e}")
 
@@ -312,10 +316,14 @@ class BaseScraper(ABC):
             Extracted attribute value or default
         """
         try:
-            el = await element.query_selector(selector)
-            if el:
-                value = await el.get_attribute(attribute)
-                return value or default
+            # Handle multiple selectors
+            selectors = [s.strip() for s in selector.split(",")]
+            for s in selectors:
+                el = await element.query_selector(s)
+                if el:
+                    value = await el.get_attribute(attribute)
+                    if value and value.strip():
+                        return value.strip()
         except Exception as e:
             self.logger.debug(f"Failed to extract {attribute} for {selector}: {e}")
 
