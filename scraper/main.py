@@ -189,12 +189,27 @@ class ScrapeOrchestrator:
 
         try:
             async with scraper:
-                products = await scraper.scrape(category=self._get_category())
+                categories = self.categories or [None]
+                all_products = []
 
-                logger.info(f"{display_name}: {len(products)} urun bulundu")
+                for cat in categories:
+                    if _shutdown_requested:
+                        break
+
+                    cat_display = f" [{cat}]" if cat else ""
+                    logger.info(f"{display_name}{cat_display} taraniyor...")
+
+                    try:
+                        products = await scraper.scrape(category=cat)
+                        all_products.extend(products)
+                    except Exception as e:
+                        logger.error(f"{display_name}{cat_display} hatasi: {e}")
+                        result["errors"].append(f"Category {cat}: {e}")
+
+                logger.info(f"{display_name}: Toplam {len(all_products)} urun bulundu")
 
                 # Process products
-                for product in products:
+                for product in all_products:
                     if _shutdown_requested:
                         break
 
@@ -228,7 +243,11 @@ class ScrapeOrchestrator:
 
         return result
 
-    async def _process_product(self, product: ProductData, site_name: str) -> None:
+    async def _process_product(
+        self,
+        product: ProductData,
+        site_name: str
+    ) -> None:
         """
         Process a single product: match, save, detect changes.
 
@@ -243,7 +262,7 @@ class ScrapeOrchestrator:
         session = get_session()
 
         try:
-            # Find or create product
+            # 1. Try exact match first (normalized name)
             db_product = find_or_create_product(
                 session=session,
                 name=product.name,
@@ -251,7 +270,7 @@ class ScrapeOrchestrator:
                 category=product.category,
             )
 
-            # Save price snapshot
+            # 3. Save price snapshot
             snapshot = save_price_snapshot(
                 session=session,
                 product_id=db_product.id,
@@ -301,11 +320,6 @@ class ScrapeOrchestrator:
         self.results["price_changes"] += result.get("price_changes", 0)
         self.results["stock_changes"] += result.get("stock_changes", 0)
 
-    def _get_category(self) -> Optional[str]:
-        """Get category filter if specified."""
-        if self.categories:
-            return self.categories[0]  # Use first category for now
-        return None
 
 
 def health_check() -> dict:

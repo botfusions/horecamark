@@ -35,12 +35,18 @@ TURKISH_STOP_WORDS = {
     "commercial",
     "sanayi",
     "urun",
-    "urun",
+    "ürün",
     "product",
     "oem",
     "original",
     "oryjinal",
+    "orijinal",
     "genuine",
+    "yerli",
+    "üretim",
+    "uretim",
+    "imalat",
+    "kalite",
 }
 
 # Common brand patterns in Turkish hospitality equipment (legacy, kept for compatibility)
@@ -74,6 +80,10 @@ def normalize(name: str) -> str:
     """
     if not name:
         return ""
+
+    # Handle Turkish-specific character conversion before lowercase
+    # I -> ı, İ -> i
+    name = name.replace('İ', 'i').replace('I', 'ı')
 
     # Convert to lowercase
     normalized = name.lower().strip()
